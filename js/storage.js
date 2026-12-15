@@ -741,6 +741,12 @@
     return data;
   }
 
+  async function deleteRetailOrder(orderId) {
+    const { data, error } = await client.rpc('admin_delete_retail_order', { p_order_id: orderId });
+    if (error) throw error;
+    return Boolean(data);
+  }
+
   async function getRetailReports(filters = {}) {
     const { data, error } = await client.rpc('get_retail_reports', {
       p_from: filters.from || null, p_to: filters.to || null,
@@ -915,6 +921,7 @@
     ,updateRetailPreparedQuantity
     ,updateRetailOrderAdmin
     ,setRetailOrderCommission
+    ,deleteRetailOrder
     ,getRetailReports
     ,can: permission => can(state.currentUser, permission)
     ,hasPermission: (user, permission) => can(user, permission)

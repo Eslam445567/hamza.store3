@@ -59,7 +59,7 @@
       ${isAdmin ? `<td class="money" data-label="المبيعات">${money(order.saleTotal)}</td><td class="money text-success" data-label="الربح">${money(order.profitTotal)}</td>` : ''}
       <td data-label="المسوق">${escapeHTML(order.marketerName || '—')}</td>
       <td data-label="التاريخ">${formatDate(order.createdAt)}</td>
-      <td class="order-card-actions" data-label="إجراءات"><div class="actions"><button class="action-btn" data-retail-detail="${escapeAttr(order.id)}">👁️ كل التفاصيل</button><button class="action-btn" data-retail-invoice="${escapeAttr(order.id)}">🧾 فاتورة</button></div></td>
+      <td class="order-card-actions" data-label="إجراءات"><div class="actions"><button class="action-btn" data-retail-detail="${escapeAttr(order.id)}">👁️ كل التفاصيل</button><button class="action-btn" data-retail-invoice="${escapeAttr(order.id)}">🧾 فاتورة</button>${isAdmin ? `<button class="action-btn danger" data-retail-delete="${escapeAttr(order.id)}">🗑️ حذف</button>` : ''}</div></td>
     </tr>`).join('') : `<tr><td colspan="${isAdmin ? 9 : 7}"><div class="empty-state"><div class="empty-icon">📭</div>لا توجد أوردرات قطاعي</div></td></tr>`;
     return `<div class="order-table-wrap"><table class="order-table retail-order-table ${isAdmin ? 'retail-admin-table' : 'retail-marketer-table'}"><thead><tr><th>رقم الأوردر</th><th>العميل</th><th>العروض والأصناف</th><th>الحالة</th>${isAdmin ? '<th>المبيعات</th><th>الربح</th>' : ''}<th>المسوق</th><th>التاريخ</th><th>إجراء</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
@@ -67,6 +67,7 @@
   function bindOrderButtons() {
     document.querySelectorAll('[data-retail-detail]').forEach(button => { button.onclick = () => showOrderDetail(button.dataset.retailDetail); });
     document.querySelectorAll('[data-retail-invoice]').forEach(button => { button.onclick = () => printRetailInvoice(state.orders.find(order => order.id === button.dataset.retailInvoice)); });
+    document.querySelectorAll('[data-retail-delete]').forEach(button => { button.onclick = async () => { if (!confirm('هل أنت متأكد من حذف أوردر القطاعي؟ لا يمكن التراجع عن هذه العملية.')) return; try { await Storage.deleteRetailOrder(button.dataset.retailDelete); showToast('تم حذف أوردر القطاعي'); RetailOMSApp.showOrders(); } catch (error) { console.error(error); showToast(window.friendlyErrorMessage?.(error) || 'تعذر حذف الأوردر', 'error'); } }; });
   }
 
   function printRetailInvoice(order) {

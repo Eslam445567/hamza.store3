@@ -2,7 +2,7 @@
   'use strict';
 
   const labels = { new: 'جديد', pending: 'معلق', processing: 'قيد المعالجة', prepared: 'تم التجهيز', shipped: 'قيد التوصيل', completed: 'مكتمل', cancelled: 'ملغي', returned: 'مرتجع' };
-  const state = { offers: [], orders: [], status: '', search: '', from: '', to: '' };
+  const state = { offers: [], orders: [], status: '', search: '', from: '', to: '', selected: new Set() };
   const user = () => Storage.getCurrentUser();
   const admin = () => user()?.role === 'admin';
   const fulfillment = () => user()?.role === 'fulfillment';
@@ -52,6 +52,7 @@
   function retailTable(orders) {
     const isAdmin = admin();
     const rows = orders.length ? orders.map(order => `<tr class="order-card-row retail-status-${escapeAttr(order.status || 'new')} ${order.status === 'completed' ? 'order-completed' : ''}">
+      ${isAdmin ? `<td class="order-card-select" data-label="تحديد"><input type="checkbox" data-retail-select="${escapeAttr(order.id)}" ${state.selected.has(order.id) ? 'checked' : ''} aria-label="تحديد الأوردر ${escapeAttr(order.orderNumber)}"></td>` : ''}
       <td data-label="رقم الأوردر"><b>${escapeHTML(order.orderNumber)}</b></td>
       <td data-label="العميل">${escapeHTML(order.customerName)}<small class="text-muted" style="display:block">${escapeHTML(order.phone)}</small></td>
       <td class="order-card-product" data-label="العروض والأصناف">${escapeHTML((order.items || []).map(item => `${item.name} × ${item.quantity}`).join('، ') || '—')}</td>
@@ -60,14 +61,29 @@
       <td data-label="المسوق">${escapeHTML(order.marketerName || '—')}</td>
       <td data-label="التاريخ">${formatDate(order.createdAt)}</td>
       <td class="order-card-actions" data-label="إجراءات"><div class="actions"><button class="action-btn" data-retail-detail="${escapeAttr(order.id)}">👁️ كل التفاصيل</button><button class="action-btn" data-retail-invoice="${escapeAttr(order.id)}">🧾 فاتورة</button>${isAdmin ? `<button class="action-btn danger" data-retail-delete="${escapeAttr(order.id)}">🗑️ حذف</button>` : ''}</div></td>
-    </tr>`).join('') : `<tr><td colspan="${isAdmin ? 9 : 7}"><div class="empty-state"><div class="empty-icon">📭</div>لا توجد أوردرات قطاعي</div></td></tr>`;
-    return `<div class="order-table-wrap"><table class="order-table retail-order-table ${isAdmin ? 'retail-admin-table' : 'retail-marketer-table'}"><thead><tr><th>رقم الأوردر</th><th>العميل</th><th>العروض والأصناف</th><th>الحالة</th>${isAdmin ? '<th>المبيعات</th><th>الربح</th>' : ''}<th>المسوق</th><th>التاريخ</th><th>إجراء</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    </tr>`).join('') : `<tr><td colspan="${isAdmin ? 10 : 7}"><div class="empty-state"><div class="empty-icon">📭</div>لا توجد أوردرات قطاعي</div></td></tr>`;
+    return `<div class="order-table-wrap"><table class="order-table retail-order-table ${isAdmin ? 'retail-admin-table' : 'retail-marketer-table'}"><thead><tr>${isAdmin ? '<th><input type="checkbox" data-retail-select-all aria-label="تحديد الكل"></th>' : ''}<th>رقم الأوردر</th><th>العميل</th><th>العروض والأصناف</th><th>الحالة</th>${isAdmin ? '<th>المبيعات</th><th>الربح</th>' : ''}<th>المسوق</th><th>التاريخ</th><th>إجراء</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
 
   function bindOrderButtons() {
     document.querySelectorAll('[data-retail-detail]').forEach(button => { button.onclick = () => showOrderDetail(button.dataset.retailDetail); });
     document.querySelectorAll('[data-retail-invoice]').forEach(button => { button.onclick = () => printRetailInvoice(state.orders.find(order => order.id === button.dataset.retailInvoice)); });
     document.querySelectorAll('[data-retail-delete]').forEach(button => { button.onclick = async () => { if (!confirm('هل أنت متأكد من حذف أوردر القطاعي؟ لا يمكن التراجع عن هذه العملية.')) return; try { await Storage.deleteRetailOrder(button.dataset.retailDelete); showToast('تم حذف أوردر القطاعي'); RetailOMSApp.showOrders(); } catch (error) { console.error(error); showToast(window.friendlyErrorMessage?.(error) || 'تعذر حذف الأوردر', 'error'); } }; });
+    bindRetailSelection();
+  }
+
+  function bindRetailSelection() {
+    const checks = [...document.querySelectorAll('[data-retail-select]')];
+    const all = document.querySelector('[data-retail-select-all]');
+    const button = document.getElementById('retail-print-shipping');
+    const update = () => {
+      if (button) { button.disabled = !state.selected.size; button.textContent = state.selected.size ? `🚚 كشف الشحن (${state.selected.size})` : '🚚 كشف شحن محدد'; }
+      if (all && checks.length) all.checked = checks.every(check => check.checked);
+    };
+    checks.forEach(check => { check.onchange = () => { if (check.checked) state.selected.add(check.dataset.retailSelect); else state.selected.delete(check.dataset.retailSelect); update(); }; });
+    all?.addEventListener('change', () => { checks.forEach(check => { check.checked = all.checked; if (all.checked) state.selected.add(check.dataset.retailSelect); else state.selected.delete(check.dataset.retailSelect); }); update(); });
+    button?.addEventListener('click', () => { const orders = state.orders.filter(order => state.selected.has(order.id)); window.printShippingOrders(orders, { includeCosts: true, title: 'كشف شحن أوردرات القطاعي' }); });
+    update();
   }
 
   function printRetailInvoice(order) {
@@ -155,7 +171,7 @@
   async function showOrders() {
     try { state.orders = await Storage.getRetailOrders({ status: state.status, from: state.from, to: state.to }); } catch (error) { showToast(window.friendlyErrorMessage?.(error) || 'تعذر تحميل الأوردرات', 'error'); return; }
     const filtered = state.orders.filter(o => !state.search || [o.orderNumber, o.customerName, o.phone, o.marketerName, ...(o.items || []).map(i => i.name)].join(' ').toLowerCase().includes(state.search.toLowerCase()));
-    mainContent.innerHTML = pageHead('جميع أوردرات القطاعي', 'البيانات معزولة عن أوردرات الجملة حسب الصلاحية.', `${!fulfillment() ? '<button class="btn btn-primary" id="retail-add-order-list">＋ إضافة أوردر</button>' : ''}`) + `<div class="card"><div class="filter-bar"><div class="filter-field grow"><label>بحث</label><input id="retail-search" class="field-control" value="${escapeAttr(state.search)}" placeholder="رقم الأوردر أو العميل أو الهاتف"></div><div class="filter-field"><label>الحالة</label><select id="retail-status" class="field-control"><option value="">كل الحالات</option>${statusOptions(state.status)}</select></div><div class="filter-field"><label>من</label><input id="retail-from" class="field-control" type="date" value="${state.from}"></div><div class="filter-field"><label>إلى</label><input id="retail-to" class="field-control" type="date" value="${state.to}"></div></div>${retailTable(filtered)}</div>`;
+    mainContent.innerHTML = pageHead('جميع أوردرات القطاعي', 'البيانات معزولة عن أوردرات الجملة حسب الصلاحية.', `${!fulfillment() ? '<button class="btn btn-primary" id="retail-add-order-list">＋ إضافة أوردر</button>' : ''}${admin() ? '<button class="btn btn-accent" id="retail-print-shipping" disabled>🚚 كشف شحن محدد</button>' : ''}`) + `<div class="card"><div class="filter-bar"><div class="filter-field grow"><label>بحث</label><input id="retail-search" class="field-control" value="${escapeAttr(state.search)}" placeholder="رقم الأوردر أو العميل أو الهاتف"></div><div class="filter-field"><label>الحالة</label><select id="retail-status" class="field-control"><option value="">كل الحالات</option>${statusOptions(state.status)}</select></div><div class="filter-field"><label>من</label><input id="retail-from" class="field-control" type="date" value="${state.from}"></div><div class="filter-field"><label>إلى</label><input id="retail-to" class="field-control" type="date" value="${state.to}"></div></div>${retailTable(filtered)}</div>`;
     document.getElementById('retail-add-order-list')?.addEventListener('click', () => RetailOMSApp.showAddOrder());
     document.getElementById('retail-search').oninput = e => { state.search = e.target.value; RetailOMSApp.showOrders(); }; document.getElementById('retail-status').onchange = e => { state.status = e.target.value; RetailOMSApp.showOrders(); }; document.getElementById('retail-from').onchange = e => { state.from = e.target.value; RetailOMSApp.showOrders(); }; document.getElementById('retail-to').onchange = e => { state.to = e.target.value; RetailOMSApp.showOrders(); }; bindOrderButtons();
   }

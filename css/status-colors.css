@@ -15,3 +15,39 @@
 .order-table tbody tr.order-card-row:has(.badge.cancelled) td {
   background: transparent !important;
 }
+
+/* ألوان كروت أوردرات الجملة حسب حالة التنفيذ */
+.order-table tbody tr.order-card-row:has(.badge.processing) {
+  border-color: rgba(213, 139, 22, .42);
+  border-right-color: #d58b16;
+  background: linear-gradient(135deg, rgba(245, 166, 35, .20), rgba(245, 166, 35, .07));
+}
+.order-table tbody tr.order-card-row:has(.badge.processing) td {
+  background: transparent !important;
+}
+.order-table tbody tr.order-card-row:has(.badge.shipped) {
+  border-color: rgba(49, 130, 206, .42);
+  border-right-color: #3182ce;
+  background: linear-gradient(135deg, rgba(66, 153, 225, .20), rgba(66, 153, 225, .07));
+}
+.order-table tbody tr.order-card-row:has(.badge.shipped) td {
+  background: transparent !important;
+}
+.order-table tbody tr.order-card-row.order-completed {
+  border-color: rgba(47, 158, 98, .42);
+  border-right-color: #2f9e62;
+  background: linear-gradient(135deg, rgba(72, 187, 120, .20), rgba(72, 187, 120, .07));
+}
+.order-table tbody tr.order-card-row.order-completed td {
+  background: transparent !important;
+}
+.order-table tbody tr.order-card-row:has(.badge.returned),
+.order-table tbody tr.order-card-row:has(.badge.cancelled) {
+  border-color: rgba(224, 82, 82, .44);
+  border-right-color: #e05252;
+  background: linear-gradient(135deg, rgba(245, 101, 101, .20), rgba(245, 101, 101, .07));
+}
+.order-table tbody tr.order-card-row:has(.badge.returned) td,
+.order-table tbody tr.order-card-row:has(.badge.cancelled) td {
+  background: transparent !important;
+}
